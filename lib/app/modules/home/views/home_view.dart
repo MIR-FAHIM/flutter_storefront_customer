@@ -198,7 +198,9 @@ class HomeView extends GetView<HomeController> {
                         child: HomeQuickActionsRow(),
                       ),
                     ),
-
+                    const SliverToBoxAdapter(
+                      child: SizedBox(height: 12),
+                    ),
                     // const SliverToBoxAdapter(
                     //   child: SizedBox(height: 12),
                     // ),

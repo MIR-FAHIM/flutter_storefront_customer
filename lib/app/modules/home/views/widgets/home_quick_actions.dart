@@ -44,26 +44,26 @@ class HomeQuickActionsRow extends StatelessWidget {
               },
             ),
           ),
-          Expanded(
-            child: _QuickActionItem(
-              icon: Icons.lightbulb_outline_rounded,
-              label: "All Brands",
-              color: _allBrandsColor,
-              onTap: () {
-                Get.toNamed(Routes.BRAND_LIST);
-              },
-            ),
-          ),
-          Expanded(
-            child: _QuickActionItem(
-              icon: Icons.workspace_premium_outlined,
-              label: "Top Seller",
-              color: _topSellerColor,
-              onTap: () {
-                Get.toNamed(Routes.SHOP_LIST);
-              },
-            ),
-          ),
+          // Expanded(
+          //   child: _QuickActionItem(
+          //     icon: Icons.lightbulb_outline_rounded,
+          //     label: "All Brands",
+          //     color: _allBrandsColor,
+          //     onTap: () {
+          //       Get.toNamed(Routes.BRAND_LIST);
+          //     },
+          //   ),
+          // ),
+          // Expanded(
+          //   child: _QuickActionItem(
+          //     icon: Icons.workspace_premium_outlined,
+          //     label: "Top Seller",
+          //     color: _topSellerColor,
+          //     onTap: () {
+          //       Get.toNamed(Routes.SHOP_LIST);
+          //     },
+          //   ),
+          // ),
           Expanded(
             child: _QuickActionItem(
               icon: Icons.bolt_outlined,
@@ -84,16 +84,16 @@ class HomeQuickActionsRow extends StatelessWidget {
               },
             ),
           ),
-          Expanded(
-            child: _QuickActionItem(
-              icon: Icons.emoji_events_outlined,
-              label: "Reward Races",
-              color: const Color(0xFFF2C94C), // Golden color
-              onTap: () {
-                Get.toNamed(Routes.MY_REWARD_RACES);
-              },
-            ),
-          ),
+          // Expanded(
+          //   child: _QuickActionItem(
+          //     icon: Icons.emoji_events_outlined,
+          //     label: "Reward Races",
+          //     color: const Color(0xFFF2C94C), // Golden color
+          //     onTap: () {
+          //       Get.toNamed(Routes.MY_REWARD_RACES);
+          //     },
+          //   ),
+          // ),
         ],
       ),
     );
