@@ -137,7 +137,7 @@ class OrderRepository {
     return response;
   }
 
-  initiateAamarPayPayment(data) async {
+  initiateOnlinePayment(data) async {
     final slug = _storeSlug;
     if (slug != null && slug.isNotEmpty && data is Map) {
       data['store_slug'] = slug;
@@ -145,12 +145,24 @@ class OrderRepository {
 
     APIManager _manager = APIManager();
     final response = await _manager.postAPICallWithHeader(
-      ApiClient.initiateAamarPayPayment,
+      ApiClient.initiateOnlinePayment,
       data,
       header,
     );
 
-    print('initiateAamarPayPayment 45347: $response');
+    print('initiateOnlinePayment 45347: $response');
+
+    return response;
+  }
+
+  getOnlinePaymentStatus(String paymentId) async {
+    APIManager _manager = APIManager();
+    final response = await _manager.getWithHeader(
+      '${ApiClient.onlinePaymentStatus}$paymentId/status',
+      header,
+    );
+
+    print('getOnlinePaymentStatus 45348: $response');
 
     return response;
   }

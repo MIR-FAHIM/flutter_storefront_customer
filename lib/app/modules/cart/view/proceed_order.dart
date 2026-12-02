@@ -1,9 +1,11 @@
 // lib/app/modules/order/views/proceed_order_page.dart
 
+import 'package:flutter/gestures.dart';
 import 'package:ecom_user_flutter/app/api_providers/company_data.dart';
 import 'package:ecom_user_flutter/app/models/ecom/order/cart_model.dart';
 import 'package:ecom_user_flutter/app/modules/cart/controller/cart_controller.dart';
 import 'package:ecom_user_flutter/app/modules/cart/view/widgets/selected_address.dart';
+import 'package:ecom_user_flutter/app/routes/app_pages.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
@@ -20,6 +22,7 @@ class _ProceedOrderPageState extends State<ProceedOrderPage> {
   String selectedPayment = 'cod';
   int isOutsideDhaka = 0;
   bool isWalkInCustomer = false;
+  bool hasAcceptedPolicies = false;
 
   CartController get controller => Get.find<CartController>();
 
@@ -75,6 +78,11 @@ class _ProceedOrderPageState extends State<ProceedOrderPage> {
           couponCtrl: couponCtrl,
           total: payableTotal,
           enabled: hasItems && !controller.isLoading.value,
+          hasAcceptedPolicies: hasAcceptedPolicies,
+          onPolicyAcceptanceChanged: (value) => setState(() {
+            hasAcceptedPolicies = value;
+          }),
+          onOpenPolicy: _openPolicy,
           buttonLabel:
               isOnlinePayment ? 'CONTINUE TO PAYMENT' : 'PLACE MY ORDER',
           onApplyCoupon: _applyCoupon,
@@ -237,7 +245,9 @@ class _ProceedOrderPageState extends State<ProceedOrderPage> {
     );
   }
 
-  void _placeOrder(CartModel? cart) {
+  Future<void> _placeOrder(CartModel? cart) async {
+    if (!hasAcceptedPolicies) return;
+
     final items = cart?.items ?? const <CartItem>[];
 
     if (!_hasSelectedAddress()) {
@@ -259,10 +269,16 @@ class _ProceedOrderPageState extends State<ProceedOrderPage> {
     }
 
     if (isOnlinePayment) {
+      final accepted = await showDialog<bool>(
+        context: context,
+        builder: (_) => _OnlinePaymentTermsDialog(onOpenTerms: _openPolicy),
+      );
+      if (accepted != true || !mounted) return;
+
       controller.isOutsideDhaka.value = isOutsideDhaka;
       controller.shippingCharge.value = shippingCharge;
       controller.isWalkInCustomer.value = isWalkInCustomer;
-      controller.initiateAamarPayPayment(
+      controller.initiateOnlinePayment(
         amount: payableTotal,
         isOutsideDhakaValue: isOutsideDhaka,
       );
@@ -273,6 +289,18 @@ class _ProceedOrderPageState extends State<ProceedOrderPage> {
     controller.shippingCharge.value = shippingCharge;
     controller.isWalkInCustomer.value = isWalkInCustomer;
     controller.proceedToShipping();
+  }
+
+  void _openPolicy(String title, String path) {
+    final baseUri = Uri.parse(CompanyData.baseUrl);
+    final policyUri = baseUri.replace(path: path);
+    Get.toNamed(
+      Routes.WEBVIEW,
+      arguments: {
+        'paymentURL': policyUri.toString(),
+        'title': title.tr,
+      },
+    );
   }
 
   bool _hasSelectedAddress() {
@@ -751,6 +779,77 @@ class _QtyChip extends StatelessWidget {
   }
 }
 
+class _OnlinePaymentTermsDialog extends StatefulWidget {
+  const _OnlinePaymentTermsDialog({required this.onOpenTerms});
+
+  final void Function(String title, String path) onOpenTerms;
+
+  @override
+  State<_OnlinePaymentTermsDialog> createState() =>
+      _OnlinePaymentTermsDialogState();
+}
+
+class _OnlinePaymentTermsDialogState extends State<_OnlinePaymentTermsDialog> {
+  bool _accepted = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text('Online payment'.tr),
+      content: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 48,
+            height: 48,
+            child: Checkbox(
+              value: _accepted,
+              onChanged: (value) => setState(() => _accepted = value ?? false),
+              activeColor: const Color(0xFF1F214C),
+            ),
+          ),
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Wrap(
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Text('I agree to the '.tr),
+                  InkWell(
+                    onTap: () => widget.onOpenTerms(
+                      'Terms & Conditions',
+                      '/terms',
+                    ),
+                    child: Text(
+                      'Terms & Conditions'.tr,
+                      style: const TextStyle(
+                        color: Color(0xFF1758A8),
+                        decoration: TextDecoration.underline,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                  Text('.'.tr),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(false),
+          child: Text('Cancel'.tr),
+        ),
+        FilledButton(
+          onPressed: _accepted ? () => Navigator.of(context).pop(true) : null,
+          child: Text('Continue'.tr),
+        ),
+      ],
+    );
+  }
+}
+
 class _PaymentMethodGroup extends StatelessWidget {
   const _PaymentMethodGroup({
     required this.selectedPayment,
@@ -799,8 +898,8 @@ class _PaymentMethodGroup extends StatelessWidget {
           _PaymentMethodOption(
             icon: Icons.credit_card_rounded,
             title: 'Online Payment',
-            subtitle: 'Pay securely through AamarPay',
-            badge: 'AamarPay',
+            subtitle: 'Pay securely online',
+            badge: 'Online',
             selected: selectedPayment == 'online',
             onTap: () => onChanged('online'),
           ),
@@ -956,11 +1055,125 @@ class _PaymentBadge extends StatelessWidget {
   }
 }
 
+class _PolicyAcceptance extends StatefulWidget {
+  const _PolicyAcceptance({
+    required this.value,
+    required this.onChanged,
+    required this.onOpenPolicy,
+  });
+
+  final bool value;
+  final ValueChanged<bool> onChanged;
+  final void Function(String title, String path) onOpenPolicy;
+
+  @override
+  State<_PolicyAcceptance> createState() => _PolicyAcceptanceState();
+}
+
+class _PolicyAcceptanceState extends State<_PolicyAcceptance> {
+  late final List<TapGestureRecognizer> _recognizers = List.generate(
+    3,
+    (_) => TapGestureRecognizer(),
+  );
+
+  @override
+  void dispose() {
+    for (final recognizer in _recognizers) {
+      recognizer.dispose();
+    }
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final linkStyle = theme.textTheme.bodySmall?.copyWith(
+      color: const Color(0xFF1758A8),
+      fontWeight: FontWeight.w700,
+      decoration: TextDecoration.underline,
+      decorationColor: const Color(0xFF1758A8),
+    );
+
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SizedBox(
+          width: 48,
+          height: 48,
+          child: Checkbox(
+            value: widget.value,
+            onChanged: (checked) => widget.onChanged(checked ?? false),
+            activeColor: const Color(0xFF1F214C),
+          ),
+        ),
+        Expanded(
+          child: Padding(
+            padding: const EdgeInsets.only(top: 5),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text.rich(
+                  TextSpan(
+                    text: 'I have read and agree to the '.tr,
+                    children: [
+                      _policyLink('Terms & Conditions', '/terms', linkStyle, 0),
+                      TextSpan(text: ', '.tr),
+                      _policyLink('Privacy Policy', '/privacy', linkStyle, 1),
+                      TextSpan(text: ', and '.tr),
+                      _policyLink(
+                        'Return & Refund Policy',
+                        '/return-policy',
+                        linkStyle,
+                        2,
+                      ),
+                      TextSpan(text: '.'.tr),
+                    ],
+                  ),
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: Colors.black87,
+                    height: 1.35,
+                  ),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  'Please agree to the policies to place your order.'.tr,
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: const Color(0xFF8A4B08),
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  TextSpan _policyLink(
+    String label,
+    String path,
+    TextStyle? style,
+    int index,
+  ) {
+    _recognizers[index].onTap = () => widget.onOpenPolicy(label, path);
+    return TextSpan(
+      text: label.tr,
+      style: style,
+      recognizer: _recognizers[index],
+    );
+  }
+}
+
 class _CheckoutBottomBar extends StatelessWidget {
   const _CheckoutBottomBar({
     required this.couponCtrl,
     required this.total,
     required this.enabled,
+    required this.hasAcceptedPolicies,
+    required this.onPolicyAcceptanceChanged,
+    required this.onOpenPolicy,
     required this.buttonLabel,
     required this.onApplyCoupon,
     required this.onDetails,
@@ -970,6 +1183,9 @@ class _CheckoutBottomBar extends StatelessWidget {
   final TextEditingController couponCtrl;
   final num total;
   final bool enabled;
+  final bool hasAcceptedPolicies;
+  final ValueChanged<bool> onPolicyAcceptanceChanged;
+  final void Function(String title, String path) onOpenPolicy;
   final String buttonLabel;
   final VoidCallback onApplyCoupon;
   final VoidCallback onDetails;
@@ -1040,6 +1256,12 @@ class _CheckoutBottomBar extends StatelessWidget {
                 ),
               ),
             ),
+            const SizedBox(height: 8),
+            _PolicyAcceptance(
+              value: hasAcceptedPolicies,
+              onChanged: onPolicyAcceptanceChanged,
+              onOpenPolicy: onOpenPolicy,
+            ),
             const SizedBox(height: 12),
             SizedBox(
               height: 54,
@@ -1052,7 +1274,7 @@ class _CheckoutBottomBar extends StatelessWidget {
                   shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(14)),
                 ),
-                onPressed: enabled ? onPlaceOrder : null,
+                onPressed: enabled && hasAcceptedPolicies ? onPlaceOrder : null,
                 child: Text(
                   buttonLabel,
                   style: const TextStyle(

@@ -129,8 +129,9 @@ class ApiClient {
   // ORDERS
   // ==============================
   static const String checkout = '$baseUrl/api/orders/checkout';
-  static const String initiateAamarPayPayment =
-      '$baseUrl/api/payments/aamarpay/initiate';
+  static const String initiateOnlinePayment = '$baseUrl/api/payments/initiate';
+  static const String onlinePaymentStatus =
+      '$baseUrl/api/payments/online/'; // {paymentId}/status
   static const String userOrders = '$baseUrl/api/orders/list/'; // {userId}
   static const String allOrders = '$baseUrl/api/orders/all/orders';
   static const String completedOrders = '$baseUrl/api/orders/completed';

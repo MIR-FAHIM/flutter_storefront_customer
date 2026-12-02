@@ -20,7 +20,10 @@ class APIManager {
     try {
       final response =
           await http.post(Uri.parse(url), body: param, headers: headerData);
-      responseJson = _response(response);
+      // Keep the backend's JSON error body (e.g. payment gateway / config
+      // errors returned as 404/409/500/502) so callers can show its message
+      // instead of a generic failure.
+      responseJson = _jsonErrorBody(response) ?? _response(response);
 
       if(responseJson['message'] == 'Invalid or expired API token'){
         Get.offNamed(Routes.LOGIN);
@@ -311,6 +314,17 @@ class APIManager {
       throw FetchDataException('No Internet connection');
     }
     return responseJson;
+  }
+
+  Map<String, dynamic>? _jsonErrorBody(http.Response response) {
+    if (response.statusCode < 400) return null;
+    try {
+      final decoded = json.decode(response.body.toString());
+      if (decoded is Map<String, dynamic> && decoded['message'] != null) {
+        return decoded;
+      }
+    } catch (_) {}
+    return null;
   }
 
   dynamic _response(http.Response response) {

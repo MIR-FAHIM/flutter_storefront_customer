@@ -552,8 +552,7 @@ class CartController extends GetxController {
     }
   }
 
-  Future<void>
-  initiateAamarPayPayment({
+  Future<void> initiateOnlinePayment({
     required num amount,
     required int isOutsideDhakaValue,
   }) async {
@@ -610,35 +609,94 @@ class CartController extends GetxController {
         return;
       }
 
-      final res = await _repo.initiateAamarPayPayment(paymentPayload);
+      // The order now exists and the cart is checked out on the server.
+      await getActiveCart(reset: true);
 
-      if (res is Map) {
-        final paymentUrl = _readPaymentUrl(res);
+      final res = await _repo.initiateOnlinePayment(paymentPayload);
+      final paymentUrl = res is Map ? _readPaymentUrl(res) : '';
 
-        if (paymentUrl.isNotEmpty) {
-          Get.toNamed(
-            Routes.WEBVIEW,
-            arguments: {
-              'paymentURL': paymentUrl,
-              'title': 'Online Payment',
-            },
-          );
-          return;
-        }
-
-        error.value = res['message']?.toString() ??
-            'Payment URL was not found in the response';
-      } else {
-        error.value = 'Failed to initiate online payment';
+      if (paymentUrl.isEmpty) {
+        error.value = _responseMessage(
+          res,
+          fallback: 'Failed to initiate online payment',
+        );
+        Get.snackbar(
+          'Online Payment',
+          '${error.value}\nYour order was placed as unpaid.',
+          duration: const Duration(seconds: 5),
+        );
+        return;
       }
 
-      Get.snackbar('Online Payment', error.value);
+      final paymentId = _findStringValue(res, const {'payment_id'});
+
+      isLoading.value = false;
+      final webResult = await Get.toNamed(
+        Routes.WEBVIEW,
+        arguments: {
+          'paymentURL': paymentUrl,
+          'title': 'Online Payment',
+          'watchPaymentResult': true,
+        },
+      );
+      isLoading.value = true;
+
+      await _handlePaymentResult(
+        checkoutResponse: CheckoutSuccessResponse.fromJson(
+          Map<String, dynamic>.from(orderRes as Map),
+        ),
+        paymentId: (webResult is Map ? webResult['payment_id'] : null) ??
+            paymentId,
+        redirectStatus: webResult is Map ? webResult['status'] : null,
+      );
     } catch (e) {
       error.value = e.toString();
       Get.snackbar('Online Payment', error.value);
     } finally {
       isLoading.value = false;
     }
+  }
+
+  /// Confirms the payment with the backend (never trusts the redirect alone)
+  /// and moves the customer to the right screen.
+  Future<void> _handlePaymentResult({
+    required CheckoutSuccessResponse checkoutResponse,
+    required String? paymentId,
+    required String? redirectStatus,
+  }) async {
+    String status = redirectStatus?.toLowerCase() ?? 'unknown';
+    bool underReview = false;
+
+    if (paymentId != null && paymentId.isNotEmpty) {
+      try {
+        final res = await _repo.getOnlinePaymentStatus(paymentId);
+        if (_isSuccessResponse(res) && res['data'] is Map) {
+          status = res['data']['status']?.toString().toLowerCase() ?? status;
+          underReview = res['data']['under_review'] == true;
+        }
+      } catch (_) {
+        // Fall back to the redirect status below.
+      }
+    }
+
+    if (status == 'success') {
+      Get.offNamed(Routes.CHECKOUT_SUCCESS, arguments: checkoutResponse);
+      return;
+    }
+
+    final message = underReview
+        ? 'Your payment is under review. We will confirm your order shortly.'
+        : switch (status) {
+            'cancelled' => 'Payment was cancelled. Your order is placed as unpaid.',
+            'failed' => 'Payment failed. Your order is placed as unpaid.',
+            _ => 'Payment is not confirmed yet. Please check your order before paying again.',
+          };
+    error.value = message;
+    Get.snackbar(
+      'Online Payment',
+      message,
+      duration: const Duration(seconds: 5),
+    );
   }
 
   String _selectedShippingAddress(dynamic address) {
