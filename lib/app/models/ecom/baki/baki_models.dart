@@ -20,7 +20,7 @@ class BakiLedgerResponse {
 
 class BakiLedgerData {
   final CustomerInfo? customer;
-  final int totalBaki;
+  final num totalBaki;
   final List<BakiLedgerHistory> ledgerHistory;
 
   BakiLedgerData({
@@ -32,7 +32,7 @@ class BakiLedgerData {
   factory BakiLedgerData.fromJson(Map<String, dynamic> json) {
     return BakiLedgerData(
       customer: json['customer'] != null ? CustomerInfo.fromJson(json['customer']) : null,
-      totalBaki: json['total_baki'] ?? 0,
+      totalBaki: _toNum(json['total_baki']),
       ledgerHistory: (json['ledger_history'] as List?)
               ?.map((e) => BakiLedgerHistory.fromJson(e))
               .toList() ??
@@ -74,10 +74,10 @@ class BakiLedgerHistory {
   final int customerId;
   final int? orderId;
   final String type; // 'DUE' or 'PAYMENT'
-  final int amount;
-  final int paidAmount;
-  final int dueAmount;
-  final int runningBalance;
+  final num amount;
+  final num paidAmount;
+  final num dueAmount;
+  final num runningBalance;
   final String? paymentMethod;
   final String? dueDate;
   final String? note;
@@ -110,10 +110,10 @@ class BakiLedgerHistory {
       customerId: json['customer_id'] ?? 0,
       orderId: json['order_id'],
       type: json['type'] ?? '',
-      amount: json['amount'] ?? 0,
-      paidAmount: json['paid_amount'] ?? 0,
-      dueAmount: json['due_amount'] ?? 0,
-      runningBalance: json['running_balance'] ?? 0,
+      amount: _toNum(json['amount']),
+      paidAmount: _toNum(json['paid_amount']),
+      dueAmount: _toNum(json['due_amount']),
+      runningBalance: _toNum(json['running_balance']),
       paymentMethod: json['payment_method'],
       dueDate: json['due_date'],
       note: json['note'],
@@ -126,9 +126,9 @@ class BakiLedgerHistory {
 class BakiOrderInfo {
   final int id;
   final String orderNumber;
-  final int total;
-  final int paidAmount;
-  final int dueAmount;
+  final num total;
+  final num paidAmount;
+  final num dueAmount;
 
   BakiOrderInfo({
     required this.id,
@@ -142,9 +142,16 @@ class BakiOrderInfo {
     return BakiOrderInfo(
       id: json['id'] ?? 0,
       orderNumber: json['order_number'] ?? '',
-      total: json['total'] ?? 0,
-      paidAmount: json['paid_amount'] ?? 0,
-      dueAmount: json['due_amount'] ?? 0,
+      total: _toNum(json['total']),
+      paidAmount: _toNum(json['paid_amount']),
+      dueAmount: _toNum(json['due_amount']),
     );
   }
+}
+
+/// Amounts come from the API as decimals (e.g. 150.0 or "150.50"), so they are
+/// parsed as num instead of int to avoid a runtime type error.
+num _toNum(dynamic value) {
+  if (value is num) return value;
+  return num.tryParse(value?.toString() ?? '') ?? 0;
 }

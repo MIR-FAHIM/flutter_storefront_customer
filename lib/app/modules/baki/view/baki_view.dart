@@ -45,7 +45,7 @@ class BakiLedgerView extends GetView<BakiController> {
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    '৳$totalBaki',
+                    '৳${totalBaki.toStringAsFixed(2)}',
                     style: const TextStyle(
                       color: Colors.white,
                       fontSize: 36,
@@ -145,7 +145,7 @@ class BakiLedgerView extends GetView<BakiController> {
                                   crossAxisAlignment: CrossAxisAlignment.end,
                                   children: [
                                     Text(
-                                      isPayment ? '+৳${item.paidAmount}' : '-৳${item.dueAmount}',
+                                      isPayment ? '+৳${item.paidAmount.toStringAsFixed(2)}' : '-৳${item.dueAmount.toStringAsFixed(2)}',
                                       style: TextStyle(
                                         fontWeight: FontWeight.bold,
                                         fontSize: 16,
@@ -154,7 +154,7 @@ class BakiLedgerView extends GetView<BakiController> {
                                     ),
                                     const SizedBox(height: 4),
                                     Text(
-                                      'Bal: ৳${item.runningBalance}',
+                                      'Bal: ৳${item.runningBalance.toStringAsFixed(2)}',
                                       style: const TextStyle(fontSize: 12, color: Colors.black54),
                                     ),
                                   ],
